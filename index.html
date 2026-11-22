@@ -146,6 +146,43 @@
     padding:7px 10px;border-top:1px solid var(--line);background:var(--paper);
   }
 
+  /* 实验室入口 */
+  .lab-card{
+    display:block;position:relative;overflow:hidden;margin-top:20px;
+    padding:24px 26px 22px;border:1px solid var(--line);border-radius:12px;
+    background:
+      radial-gradient(520px 220px at 100% 0%,rgba(184,68,44,.11),transparent 68%),
+      linear-gradient(135deg,var(--paper-2),rgba(255,255,255,.48));
+    transition:.22s;
+  }
+  .lab-card::after{
+    content:"2 → 4 → 1";position:absolute;right:24px;top:20px;
+    font-family:var(--serif);font-size:12px;letter-spacing:.1em;color:var(--accent);
+    opacity:.62;
+  }
+  .lab-card:hover{
+    border-color:var(--accent);transform:translateY(-2px);
+    box-shadow:0 18px 40px rgba(25,23,20,.08);
+  }
+  .lab-card:hover .lab-cta{letter-spacing:.1em}
+  .lab-kicker{
+    display:block;font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;
+    color:var(--muted);
+  }
+  .lab-card strong{
+    display:block;margin:8px 0 6px;max-width:540px;
+    font-family:var(--serif);font-size:clamp(24px,2.8vw,32px);
+    font-weight:400;letter-spacing:-.01em;line-height:1.25;color:var(--ink);
+  }
+  .lab-desc{
+    display:block;max-width:570px;color:var(--muted);
+    font-size:13.5px;line-height:1.75;
+  }
+  .lab-cta{
+    display:inline-block;margin-top:15px;color:var(--accent);
+    font-size:12px;letter-spacing:.05em;transition:.22s;
+  }
+
   /* 时间线 */
   .tl{border-left:1px solid var(--line);padding-left:22px;margin-top:4px}
   .tl li{list-style:none;position:relative;padding-bottom:20px}
@@ -233,6 +270,7 @@
       <a href="#work"><span class="k">02</span> 工具</a>
       <a href="#tools"><span class="k">03</span> 体验</a>
       <a href="#journey"><span class="k">04</span> 结论</a>
+      <a href="mlp-lab/"><span class="k">05</span> 实验室</a>
     </nav>
 
     <div class="rail-foot">
@@ -344,10 +382,25 @@
           </ul>
         </div>
       </section>
+
+      <section class="sec" id="lab">
+        <div class="num">05</div>
+        <div>
+          <h2>实验室</h2>
+          <div class="hint">Interactive appendix</div>
+          <p>把参数学习拆开看：一个 <strong>2 → 4 → 1</strong> 的 MLP，<strong>17 个可学习参数</strong>，从随机初始化开始，逐轮观察权重、偏置、隐藏激活、损失曲线和决策边界如何一起变化。</p>
+          <a class="lab-card" href="mlp-lab/">
+            <span class="lab-kicker">MLP / XOR · Interactive lab</span>
+            <strong>看见 MLP 学会参数</strong>
+            <span class="lab-desc">拖动时间轴，回放 400 次反向传播；点击任意参数查看它的轨迹、梯度与 Adam 动量。也可以切换隐藏单元数、学习率、激活函数和优化器，重新训练。</span>
+            <span class="lab-cta">打开参数学习实验室 ↗</span>
+          </a>
+        </div>
+      </section>
     </div>
 
     <div class="foot">
-      <div class="sig"><b>周鑫豪</b> · AI-Agent 使用情况 · 纯静态页面</div>
+      <div class="sig"><b>周鑫豪</b> · AI-Agent 使用情况 · 纯静态页面 · 含交互实验室</div>
       <div>© 2026 · Hosted on GitHub Pages</div>
     </div>
   </main>
