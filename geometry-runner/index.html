@@ -212,8 +212,8 @@ const sfx = {
 
 /* ---------- 游戏状态 ---------- */
 const GRAVITY=2000, MOVE=270, ACCEL=1900, FRICTION=2300, AIR_FRICTION=30, JUMP_V=650, DJUMP_V=590, MAX_FALL=900;
-// 连跳：落地后窗口内连续起跳累积 chain，提升跳跃初速度从而增加最大跳跃距离
-const CHAIN_WINDOW=1.4, CHAIN_MAX=5, CHAIN_BONUS=35;
+// 连跳：落地（或贴墙）后 0.1 秒内再次起跳累积 chain，提升跳跃初速度从而增加最大跳跃距离
+const CHAIN_WINDOW=.1, CHAIN_MAX=5, CHAIN_BONUS=35;
 const DASH_SPEED=640, DASH_TIME=.16, DASH_CD=.85, COYOTE=.09, BUFFER=.12;
 const WALL_SLIDE=120, WALL_JUMP_VX=340, WALL_JUMP_VY=640, WALL_LOCK=.14;
 let state = 'MENU'; // MENU | PLAYING | PAUSE | DEAD | CLEAR | WIN
@@ -327,7 +327,7 @@ function step(dt){
       p.vx = clamp(p.vx + p.platformVX, -MOVE, MOVE);
       p.vy = -(JUMP_V + bonus);
       p.jumps = 1; p.jumpBuf = 0; p.onGround = false; p.coyote = 0;
-      p.chain = Math.min(p.chain+1, CHAIN_MAX); p.chainTimer = CHAIN_WINDOW;  // 连跳 +1
+      p.chain = Math.min(p.chain+1, CHAIN_MAX); p.chainTimer = 0;  // 连跳 +1（窗口落地时开启，起跳即消费）
       sfx.jump();
       if(p.chain > 1) emit(p.x+p.w/2, p.y+p.h, '#ffd166', 8+p.chain*3, 0);
       else emit(p.x+p.w/2, p.y+p.h, '#7c6cff', 7, 0);
@@ -339,7 +339,7 @@ function step(dt){
       p.facing = -wd;
       p.jumps = 1; p.jumpBuf = 0;
       p.wallDir = 0; p.wallLock = WALL_LOCK;
-      p.chain = Math.min(p.chain+1, CHAIN_MAX); p.chainTimer = CHAIN_WINDOW;
+      p.chain = Math.min(p.chain+1, CHAIN_MAX); p.chainTimer = 0;
       sfx.wall();
       emit(p.x+p.w/2, p.y+p.h/2, '#7c6cff', 12, -wd);
       emit(p.x+p.w/2, p.y+p.h/2, '#4dd0e1', 8, -wd);
@@ -367,6 +367,7 @@ function step(dt){
     }
   }
   p.y += p.vy*dt;
+  const wasOnGround = p.onGround;
   p.onGround = false; p.groundRef = null;
   for(const s of S){
     if(overlaps(p,s)){
@@ -374,6 +375,7 @@ function step(dt){
       else if(p.vy < 0){ p.y = s.y+s.h; p.vy = 0; }
     }
   }
+  if(p.onGround && !wasOnGround) p.chainTimer = CHAIN_WINDOW;   // 落地瞬间开启连跳窗口
   if(p.onGround) p.coyote = COYOTE; else p.coyote = Math.max(0, p.coyote-dt);
 
   // 蹬墙检测：贴墙判定 + 下滑减速
@@ -387,6 +389,7 @@ function step(dt){
       }
     }
   }
+  if(wallTouch !== 0 && wallTouch !== p.wallDir) p.chainTimer = CHAIN_WINDOW;  // 贴墙瞬间开启蹬墙跳窗口
   p.wallDir = wallTouch;
   if(wallTouch !== 0 && p.vy > WALL_SLIDE) p.vy = WALL_SLIDE;
   if(wallTouch !== 0 && p.vy >= WALL_SLIDE-1 && Math.random() < dt*22){
@@ -645,7 +648,7 @@ function hideOverlay(){ overlay.classList.add('hidden'); overlay.innerHTML = '';
 function showOverlay(html){ overlay.innerHTML = html; overlay.classList.remove('hidden'); }
 const keysHelp = `<div class="keys">
   <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> 移动　<kbd>空格</kbd> / <kbd>W</kbd> 跳跃（空中再按一次＝二段跳）<br>
-  <b style="color:#ffd166">连跳</b>：落地后 1.4 秒内再次起跳累积层数，跳得更高更远（HUD 显示），用于够到高空<b style="color:#fff1a8">金色极限金币</b><br>
+  <b style="color:#ffd166">连跳</b>：落地 / 贴墙后 0.1 秒内再次起跳（地面跳或蹬墙跳）累积层数，跳得更高更远（HUD 显示），用于够到高空<b style="color:#fff1a8">金色极限金币</b><br>
   <b style="color:#4dd0e1">蹬墙跳</b>：空中贴着墙按 <kbd>空格</kbd> / <kbd>W</kbd>，向反方向弹出——贴着两侧墙交替按，就能一路爬上去<br>
   <kbd>Shift</kbd> / <kbd>J</kbd> 冲刺（短暂无敌，可撞碎敌人）　<kbd>R</kbd> 重开本关　<kbd>Esc</kbd> 暂停　<kbd>M</kbd> 静音<br>
   结算界面：<kbd>→</kbd> / <kbd>空格</kbd> / <kbd>F</kbd> / <kbd>Enter</kbd> 下一关　<kbd>Esc</kbd> 退出到主菜单
