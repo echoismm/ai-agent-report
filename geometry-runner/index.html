@@ -348,6 +348,7 @@ const keys = {};
 function overlaps(a,b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
 function solids(){
   const s = [];
+  s.push({x:-80,y:-2000,w:80,h:4000,ref:null,bound:true});   // 每关最左侧：不可穿过的边界（替代掉出左侧扣血）
   for(const g of level.grounds) s.push({x:g.x,y:g.y,w:g.w,h:g.h,ref:null});
   for(const f of level.platforms) s.push({x:f.x,y:f.y,w:f.w,h:f.h,ref:null});
   for(const w of (level.walls||[])) s.push({x:w.x,y:w.y,w:w.w,h:w.h,ref:null,wall:true});
@@ -426,7 +427,6 @@ function tryParry(){
   if(!dir || !hazardInFront(dir)) return;
   p.parryCD = PARRY_CD; p.parryFlash = .22;
   p.vy = -PARRY_BOUNCE;
-  p.jumps = Math.max(p.jumps, 1);
   p.invuln = Math.max(p.invuln, PARRY_INVULN);
   p.jumpBuf = 0;
   sfx.parry();
@@ -681,7 +681,7 @@ function drawWorld(t){
   const S = solids();
   // 静态地形
   for(const s of S){
-    if(s.ref || s.wall) continue;
+    if(s.ref || s.wall || s.bound) continue;
     roundRect(s.x,s.y,s.w,s.h,4); ctx.fillStyle = '#262b5c'; ctx.fill();
     ctx.fillStyle = '#5b63b5'; ctx.fillRect(s.x+2,s.y,s.w-4,3);
     ctx.fillStyle = 'rgba(124,108,255,.10)';
