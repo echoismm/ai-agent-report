@@ -152,7 +152,7 @@ const LEVELS = [
   },
   {
     name:'05 · 终局之门', worldW:3200, spawn:{x:60,y:400},
-    hint:'最后一段：所有机制混合。集齐全部能量块，打开终局之门。',
+    hint:'最后一段：所有机制混合，新增蹬墙跳——贴墙按跳跃向反方向弹出。集齐全部能量块，打开终局之门。',
     grounds:[{x:0,y:G,w:800,h:70},{x:980,y:G,w:600,h:70},{x:1750,y:G,w:550,h:70},{x:2450,y:G,w:750,h:70}],
     platforms:[{x:200,y:350,w:120,h:16},{x:420,y:270,w:120,h:16},
                {x:1050,y:370,w:130,h:16},{x:1250,y:280,w:130,h:16},{x:1450,y:200,w:130,h:16},
@@ -161,6 +161,7 @@ const LEVELS = [
     movers:[{x:840,y:410,w:120,h:16,ax:'x',range:80,speed:1.4,phase:0},
             {x:1620,y:390,w:120,h:16,ax:'y',range:100,speed:1.2,phase:1},
             {x:2320,y:400,w:120,h:16,ax:'x',range:90,speed:1.6,phase:2}],
+    walls:[{x:2530,y:120,w:28,h:210},{x:2654,y:120,w:28,h:210}],
     spikes:[{x:500,y:458,w:100,h:12},{x:1100,y:458,w:90,h:12},
             {x:1850,y:458,w:110,h:12},{x:2600,y:458,w:100,h:12}],
     enemies:[{x:300,y:436,w:34,h:34,min:100,max:700,speed:90,dir:1},
@@ -169,7 +170,7 @@ const LEVELS = [
              {x:2800,y:436,w:34,h:34,min:2480,max:3100,speed:120,dir:-1}],
     coins:[{x:260,y:310},{x:480,y:230},{x:885,y:360},{x:1100,y:330},{x:1300,y:240},{x:1500,y:160},
            {x:1680,y:340},{x:1870,y:300},{x:2100,y:210},{x:2370,y:350},{x:2560,y:290},{x:2800,y:200},{x:3000,y:280},
-           {x:1000,y:127,epic:true}],
+           {x:1000,y:127,epic:true},{x:2606,y:105,epic:true}],
     goal:{x:3110,y:370,w:56,h:100}
   }
 ];
@@ -200,6 +201,7 @@ function noise(dur, vol){
 const sfx = {
   jump(){ tone(320,.12,'sine',.11,220); },
   double(){ tone(460,.13,'triangle',.1,240); },
+  wall(){ tone(430,.12,'square',.09,170); },
   dash(){ noise(.18,.07); tone(240,.16,'sawtooth',.06,-120); },
   coin(){ tone(880,.09,'triangle',.09,300); setTimeout(()=>tone(1320,.1,'triangle',.07,200),60); },
   hurt(){ noise(.24,.13); tone(220,.3,'sawtooth',.1,-160); },
@@ -213,6 +215,7 @@ const GRAVITY=2000, MOVE=270, ACCEL=1900, FRICTION=2300, AIR_FRICTION=30, JUMP_V
 // 连跳：落地后窗口内连续起跳累积 chain，提升跳跃初速度从而增加最大跳跃距离
 const CHAIN_WINDOW=1.4, CHAIN_MAX=5, CHAIN_BONUS=35;
 const DASH_SPEED=640, DASH_TIME=.16, DASH_CD=.85, COYOTE=.09, BUFFER=.12;
+const WALL_SLIDE=120, WALL_JUMP_VX=340, WALL_JUMP_VY=640, WALL_LOCK=.14;
 let state = 'MENU'; // MENU | PLAYING | PAUSE | DEAD | CLEAR | WIN
 let levelIndex = 0, level = null, p = null;
 let movers = [], enemies = [], coins = [], particles = [];
@@ -225,6 +228,7 @@ function solids(){
   const s = [];
   for(const g of level.grounds) s.push({x:g.x,y:g.y,w:g.w,h:g.h,ref:null});
   for(const f of level.platforms) s.push({x:f.x,y:f.y,w:f.w,h:f.h,ref:null});
+  for(const w of (level.walls||[])) s.push({x:w.x,y:w.y,w:w.w,h:w.h,ref:null,wall:true});
   for(const m of movers) s.push({x:m.x,y:m.y,w:m.w,h:m.h,ref:m});
   return s;
 }
@@ -244,7 +248,7 @@ function startLevel(i){
   levelIndex = clamp(i,0,LEVELS.length-1);
   level = LEVELS[levelIndex];
   p = {x:level.spawn.x,y:level.spawn.y,w:26,h:34,vx:0,vy:0,platformVX:0,facing:1,onGround:false,groundRef:null,
-       coyote:0,jumpBuf:0,jumps:0,dashT:0,dashCD:0,dashDir:1,invuln:0,chain:0,chainTimer:0};
+       coyote:0,jumpBuf:0,jumps:0,dashT:0,dashCD:0,dashDir:1,invuln:0,chain:0,chainTimer:0,wallDir:0,wallLock:0};
   movers = level.movers.map(m => ({...m, baseX:m.x, baseY:m.y, dx:0, dy:0}));
   enemies = level.enemies.map(e => ({...e, baseX:e.x, dir:e.dir||1, dead:false}));
   coins = level.coins.map(c => ({x:c.x,y:c.y,epic:!!c.epic,got:false,spin:Math.random()*6}));
@@ -258,7 +262,7 @@ function damage(){
   lives--; p.invuln = 1.1; shake = 9; sfx.hurt();
   emit(p.x+p.w/2, p.y+p.h/2, '#ff5c8a', 16, 0);
   if(lives <= 0){ state = 'DEAD'; showDead(); return; }
-  p.x = level.spawn.x; p.y = level.spawn.y; p.vx = 0; p.vy = 0; p.platformVX = 0; p.dashT = 0; p.jumps = 0;
+  p.x = level.spawn.x; p.y = level.spawn.y; p.vx = 0; p.vy = 0; p.platformVX = 0; p.dashT = 0; p.jumps = 0; p.wallDir = 0; p.wallLock = 0;
   cam = clamp(p.x-300, 0, level.worldW-W);
   showToast('被击中了！剩余生命 ' + lives, 1.4);
 }
@@ -283,7 +287,6 @@ function step(dt){
   if(toastTimer > 0){ toastTimer -= dt; if(toastTimer <= 0) toastEl.classList.remove('show'); }
   if(shake > 0) shake = Math.max(0, shake - dt*28);
 
-  // 移动平台
   for(const m of movers){
     const oldX = m.x, oldY = m.y;
     const off = Math.sin(elapsed*m.speed + m.phase) * m.range;
@@ -300,6 +303,8 @@ function step(dt){
   const left = keys.ArrowLeft || keys.KeyA, right = keys.ArrowRight || keys.KeyD;
   if(p.dashT > 0){
     p.vx = p.dashDir * DASH_SPEED; p.vy = 0; p.dashT -= dt;
+  }else if(p.wallLock > 0){
+    // 蹬墙后短暂锁定方向输入，让角色先脱离墙面
   }else{
     if(left && !right){ p.vx = Math.max(p.vx-ACCEL*dt, -MOVE); p.facing = -1; }
     else if(right && !left){ p.vx = Math.min(p.vx+ACCEL*dt, MOVE); p.facing = 1; }
@@ -326,6 +331,18 @@ function step(dt){
       sfx.jump();
       if(p.chain > 1) emit(p.x+p.w/2, p.y+p.h, '#ffd166', 8+p.chain*3, 0);
       else emit(p.x+p.w/2, p.y+p.h, '#7c6cff', 7, 0);
+    }else if(p.wallDir !== 0 && p.wallLock <= 0 && p.dashT <= 0){
+      // 蹬墙跳：贴墙起跳 → 水平反向弹出，并重置一次空中跳
+      const wd = p.wallDir;
+      p.vx = -wd * WALL_JUMP_VX;
+      p.vy = -(WALL_JUMP_VY + bonus);
+      p.facing = -wd;
+      p.jumps = 1; p.jumpBuf = 0;
+      p.wallDir = 0; p.wallLock = WALL_LOCK;
+      p.chain = Math.min(p.chain+1, CHAIN_MAX); p.chainTimer = CHAIN_WINDOW;
+      sfx.wall();
+      emit(p.x+p.w/2, p.y+p.h/2, '#7c6cff', 12, -wd);
+      emit(p.x+p.w/2, p.y+p.h/2, '#4dd0e1', 8, -wd);
     }else if(p.jumps < 2 && p.dashT <= 0){
       // 走下平台未跳过时，第一次空中跳仍按一段跳力度处理（同样享受连跳加成）
       if(p.jumps === 0){ p.vy = -(JUMP_V + bonus); p.jumps = 1; }
@@ -358,6 +375,23 @@ function step(dt){
     }
   }
   if(p.onGround) p.coyote = COYOTE; else p.coyote = Math.max(0, p.coyote-dt);
+
+  // 蹬墙检测：贴墙判定 + 下滑减速
+  if(p.wallLock > 0) p.wallLock = Math.max(0, p.wallLock - dt);
+  let wallTouch = 0;
+  if(p.wallLock <= 0 && !p.onGround && p.dashT <= 0){
+    for(const w of (level.walls||[])){
+      if(p.y+p.h > w.y+6 && p.y < w.y+w.h-6){
+        if(Math.abs((p.x+p.w)-w.x) <= 2) wallTouch = 1;
+        else if(Math.abs(p.x-(w.x+w.w)) <= 2) wallTouch = -1;
+      }
+    }
+  }
+  p.wallDir = wallTouch;
+  if(wallTouch !== 0 && p.vy > WALL_SLIDE) p.vy = WALL_SLIDE;
+  if(wallTouch !== 0 && p.vy >= WALL_SLIDE-1 && Math.random() < dt*22){
+    emit(p.x+p.w/2 + wallTouch*13, p.y+p.h*0.6, '#4dd0e1', 1, -wallTouch);
+  }
 
   // 敌人
   for(const e of enemies){
@@ -472,11 +506,23 @@ function drawWorld(t){
   const S = solids();
   // 静态地形
   for(const s of S){
-    if(s.ref) continue;
+    if(s.ref || s.wall) continue;
     roundRect(s.x,s.y,s.w,s.h,4); ctx.fillStyle = '#262b5c'; ctx.fill();
     ctx.fillStyle = '#5b63b5'; ctx.fillRect(s.x+2,s.y,s.w-4,3);
     ctx.fillStyle = 'rgba(124,108,255,.10)';
     for(let k=10;k<s.w-6;k+=22) ctx.fillRect(s.x+k,s.y+9,8,2);
+  }
+  // 可蹬墙：竖直墙面
+  for(const w of (level.walls||[])){
+    roundRect(w.x,w.y,w.w,w.h,4); ctx.fillStyle='#2a2258'; ctx.fill();
+    const wg = ctx.createLinearGradient(w.x,0,w.x+w.w,0);
+    wg.addColorStop(0,'rgba(124,108,255,.34)'); wg.addColorStop(.5,'rgba(124,108,255,0)');
+    wg.addColorStop(1,'rgba(77,208,225,.28)');
+    ctx.fillStyle = wg; ctx.fillRect(w.x,w.y,w.w,w.h);
+    ctx.fillStyle = 'rgba(255,255,255,.10)';
+    for(let yy=w.y+8; yy<w.y+w.h-4; yy+=16) ctx.fillRect(w.x+4, yy, w.w-8, 2);
+    ctx.fillStyle = '#8f86ff'; ctx.fillRect(w.x+2, w.y, 2, w.h);
+    ctx.fillStyle = '#4dd0e1'; ctx.fillRect(w.x+w.w-4, w.y, 2, w.h);
   }
   // 移动平台
   for(const m of movers){
@@ -600,6 +646,7 @@ function showOverlay(html){ overlay.innerHTML = html; overlay.classList.remove('
 const keysHelp = `<div class="keys">
   <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> 移动　<kbd>空格</kbd> / <kbd>W</kbd> 跳跃（空中再按一次＝二段跳）<br>
   <b style="color:#ffd166">连跳</b>：落地后 1.4 秒内再次起跳累积层数，跳得更高更远（HUD 显示），用于够到高空<b style="color:#fff1a8">金色极限金币</b><br>
+  <b style="color:#4dd0e1">蹬墙跳</b>：空中贴着墙按 <kbd>空格</kbd> / <kbd>W</kbd>，向反方向弹出——贴着两侧墙交替按，就能一路爬上去<br>
   <kbd>Shift</kbd> / <kbd>J</kbd> 冲刺（短暂无敌，可撞碎敌人）　<kbd>R</kbd> 重开本关　<kbd>Esc</kbd> 暂停　<kbd>M</kbd> 静音<br>
   结算界面：<kbd>→</kbd> / <kbd>空格</kbd> / <kbd>F</kbd> / <kbd>Enter</kbd> 下一关　<kbd>Esc</kbd> 退出到主菜单
 </div>`;
@@ -616,7 +663,7 @@ function showMenu(){
       ${canContinue ? `<button data-act="continue">继续 · 第 ${target} 关</button>` : ''}
     </div>
     ${keysHelp}
-    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者</div>
+    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳</div>
   </div>`);
 }
 function showDead(){
