@@ -1018,6 +1018,20 @@ function frame(now){
   updateHUD();
   render(now/1000);
 }
+/* ---------- 脚本接口（只读状态 + 一键通关辅助，不影响正常游玩） ---------- */
+window.__GR = {
+  get p(){ return p; }, get level(){ return level; }, get state(){ return state; },
+  get levelIndex(){ return levelIndex; }, get coins(){ return coins; }, get coinsGot(){ return coinsGot; },
+  get lives(){ return lives; }, get binds(){ return binds; },
+  startLevel, showMenu, completeLevel,
+  teleport(x, y){ p.x = x; p.y = y; p.vx = 0; p.vy = 0; },
+  clearLevel(i){
+    startLevel(i);
+    for(const c of coins){ if(!c.got){ c.got = true; coinsGot++; } }
+    completeLevel();
+  }
+};
+
 showMenu();
 requestAnimationFrame(frame);
 })();
