@@ -965,17 +965,17 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if(e.repeat) return;
   audio();
-  if(held('mute')){ muted = !muted; showToast(muted?'音效已关闭':'音效已开启', 1.2); return; }
+  if((binds.mute||[]).includes(e.code)){ muted = !muted; showToast(muted?'音效已关闭':'音效已开启', 1.2); return; }
   const advanceKeys = ['Enter','ArrowRight','Space','KeyF'];
   if(state === 'PLAYING'){
     if(e.code === 'Tab'){ e.preventDefault(); showKeySettings('PAUSE'); return; }
-    if(held('jump')) p.jumpBuf = BUFFER;
-    if(held('dash')) tryDash();
-    if(held('restart')) startLevel(levelIndex);
-    if(held('pause')){ state = 'PAUSE'; showPause(); }
+    if((binds.jump||[]).includes(e.code)) p.jumpBuf = BUFFER;
+    if((binds.dash||[]).includes(e.code)) tryDash();
+    if((binds.restart||[]).includes(e.code)) startLevel(levelIndex);
+    if((binds.pause||[]).includes(e.code)){ state = 'PAUSE'; showPause(); }
   }else if(state === 'PAUSE'){
     if(e.code === 'Tab'){ state = 'PLAYING'; hideOverlay(); return; }
-    if(held('pause') || e.code === 'Enter'){ state = 'PLAYING'; hideOverlay(); }
+    if((binds.pause||[]).includes(e.code) || e.code === 'Enter'){ state = 'PLAYING'; hideOverlay(); }
   }else if(state === 'CLEAR' || state === 'WIN' || state === 'DEAD'){
     // 结算界面：→ / 空格 / F / Enter 触发主按钮（下一关/再玩一次/重开），Esc 退出到主菜单
     if(e.code === 'Escape'){ showMenu(); }
