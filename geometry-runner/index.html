@@ -401,8 +401,10 @@ function spikeHit(s){
 function hazardInFront(dir){
   let rx, ry, rw, rh;
   if(dir === 'down'){ rx = p.x-4; ry = p.y+p.h-14; rw = p.w+8; rh = 58; }
-  else if(dir === 'left'){ rx = p.x-46; ry = p.y-2; rw = 46; rh = p.h+4; }
-  else { rx = p.x+p.w; ry = p.y-2; rw = 46; rh = p.h+4; }
+  // 左右探针收窄到“上身”高度（去掉脚底）：否则站在地面刺旁边，横向探针会碰到脚下刺，
+  // 出现“不按 ↓/S、只按方向键 + L 也能弹反下方地刺”的误判
+  else if(dir === 'left'){ rx = p.x-46; ry = p.y+2; rw = 46; rh = p.h-12; }
+  else { rx = p.x+p.w; ry = p.y+2; rw = 46; rh = p.h-12; }
   const probe = {x:rx, y:ry, w:rw, h:rh};
   for(const s of level.spikes){
     if(overlaps(probe, spikeHit(s))) return true;
