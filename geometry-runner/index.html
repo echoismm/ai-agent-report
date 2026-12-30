@@ -152,7 +152,7 @@ const LEVELS = [
   },
   {
     name:'05 · 终局之门', worldW:3200, spawn:{x:60,y:400},
-    hint:'最后一段：所有机制混合，新增蹬墙跳——贴墙按跳跃向反方向弹出。集齐全部能量块，打开终局之门。',
+    hint:'终局之前：所有机制混合，新增蹬墙跳——贴墙按跳跃向反方向弹出。集齐全部能量块，打开终局之门。',
     grounds:[{x:0,y:G,w:800,h:70},{x:980,y:G,w:600,h:70},{x:1750,y:G,w:550,h:70},{x:2450,y:G,w:750,h:70}],
     platforms:[{x:200,y:350,w:120,h:16},{x:420,y:270,w:120,h:16},
                {x:1050,y:370,w:130,h:16},{x:1250,y:280,w:130,h:16},{x:1450,y:200,w:130,h:16},
@@ -172,6 +172,28 @@ const LEVELS = [
            {x:1680,y:340},{x:1870,y:300},{x:2100,y:210},{x:2370,y:350},{x:2560,y:290},{x:2800,y:200},{x:3000,y:280},
            {x:1000,y:127,epic:true},{x:2606,y:105,epic:true}],
     goal:{x:3110,y:370,w:56,h:100}
+  },
+  {
+    name:'06 · 弹反试炼', worldW:3200, spawn:{x:60,y:400},
+    hint:'弹反特训：面朝地刺 / 齿轮，按住对应方向键 + L 弹反——免疫伤害并向上弹起（按住可连续弹）。',
+    grounds:[{x:0,y:G,w:760,h:70},{x:920,y:G,w:760,h:70},{x:1840,y:G,w:700,h:70},{x:2700,y:G,w:500,h:70}],
+    platforms:[{x:180,y:360,w:110,h:16},{x:380,y:290,w:110,h:16},{x:960,y:360,w:120,h:16},
+               {x:1160,y:290,w:120,h:16},{x:1360,y:360,w:120,h:16},
+               {x:1900,y:360,w:120,h:16},{x:2100,y:290,w:120,h:16},{x:2300,y:360,w:120,h:16},
+               {x:2760,y:360,w:120,h:16},{x:2960,y:290,w:120,h:16}],
+    movers:[],
+    walls:[],
+    spikes:[{x:420,y:458,w:320,h:12},{x:1050,y:458,w:300,h:12},
+            {x:1990,y:458,w:280,h:12},{x:2800,y:458,w:160,h:12}],
+    gears:[{x:840,y:400,r:26},{x:1520,y:330,r:28},{x:1640,y:250,r:26},
+           {x:2450,y:380,r:28},{x:2620,y:380,r:28}],
+    enemies:[],
+    coins:[{x:120,y:400},{x:360,y:380},{x:480,y:360},{x:580,y:340},{x:680,y:370},
+           {x:840,y:330},{x:1000,y:400},{x:1120,y:380},{x:1220,y:350},{x:1320,y:380},
+           {x:1420,y:320},{x:1520,y:270},{x:1640,y:210},{x:1760,y:360},{x:1880,y:400},
+           {x:2060,y:380},{x:2170,y:350},{x:2260,y:380},{x:2450,y:300},{x:2620,y:345},
+           {x:2740,y:400},{x:2860,y:380},{x:2920,y:350},{x:3020,y:230}],
+    goal:{x:3080,y:370,w:56,h:100}
   }
 ];
 
@@ -202,6 +224,7 @@ const sfx = {
   jump(){ tone(320,.12,'sine',.11,220); },
   double(){ tone(460,.13,'triangle',.1,240); },
   wall(){ tone(430,.12,'square',.09,170); },
+  parry(){ tone(720,.07,'square',.09,160); setTimeout(()=>tone(1080,.09,'triangle',.08,120),40); },
   dash(){ noise(.18,.07); tone(240,.16,'sawtooth',.06,-120); },
   coin(){ tone(880,.09,'triangle',.09,300); setTimeout(()=>tone(1320,.1,'triangle',.07,200),60); },
   hurt(){ noise(.24,.13); tone(220,.3,'sawtooth',.1,-160); },
@@ -216,6 +239,7 @@ const GRAVITY=2000, MOVE=270, ACCEL=1900, FRICTION=2300, AIR_FRICTION=30, JUMP_V
 const CHAIN_WINDOW=.1, CHAIN_MAX=5, CHAIN_BONUS=35;
 const DASH_SPEED=640, DASH_TIME=.16, DASH_CD=.85, COYOTE=.09, BUFFER=.12;
 const WALL_SLIDE=120, WALL_JUMP_VX=340, WALL_JUMP_VY=640, WALL_LOCK=.14;
+const PARRY_CD=.16, PARRY_INVULN=.3, PARRY_BOUNCE=470;
 let state = 'MENU'; // MENU | PLAYING | PAUSE | DEAD | CLEAR | WIN
 let levelIndex = 0, level = null, p = null;
 let movers = [], enemies = [], coins = [], particles = [];
@@ -248,7 +272,7 @@ function startLevel(i){
   levelIndex = clamp(i,0,LEVELS.length-1);
   level = LEVELS[levelIndex];
   p = {x:level.spawn.x,y:level.spawn.y,w:26,h:34,vx:0,vy:0,platformVX:0,facing:1,onGround:false,groundRef:null,
-       coyote:0,jumpBuf:0,jumps:0,dashT:0,dashCD:0,dashDir:1,invuln:0,chain:0,chainTimer:0,wallDir:0,wallLock:0};
+       coyote:0,jumpBuf:0,jumps:0,dashT:0,dashCD:0,dashDir:1,invuln:0,chain:0,chainTimer:0,wallDir:0,wallLock:0,parryCD:0,parryFlash:0};
   movers = level.movers.map(m => ({...m, baseX:m.x, baseY:m.y, dx:0, dy:0}));
   enemies = level.enemies.map(e => ({...e, baseX:e.x, dir:e.dir||1, dead:false}));
   coins = level.coins.map(c => ({x:c.x,y:c.y,epic:!!c.epic,got:false,spin:Math.random()*6}));
@@ -262,7 +286,7 @@ function damage(){
   lives--; p.invuln = 1.1; shake = 9; sfx.hurt();
   emit(p.x+p.w/2, p.y+p.h/2, '#ff5c8a', 16, 0);
   if(lives <= 0){ state = 'DEAD'; showDead(); return; }
-  p.x = level.spawn.x; p.y = level.spawn.y; p.vx = 0; p.vy = 0; p.platformVX = 0; p.dashT = 0; p.jumps = 0; p.wallDir = 0; p.wallLock = 0;
+  p.x = level.spawn.x; p.y = level.spawn.y; p.vx = 0; p.vy = 0; p.platformVX = 0; p.dashT = 0; p.jumps = 0; p.wallDir = 0; p.wallLock = 0; p.parryCD = 0; p.parryFlash = 0;
   cam = clamp(p.x-300, 0, level.worldW-W);
   showToast('被击中了！剩余生命 ' + lives, 1.4);
 }
@@ -271,6 +295,39 @@ function tryDash(){
   const dir = (keys.ArrowRight||keys.KeyD) ? 1 : (keys.ArrowLeft||keys.KeyA) ? -1 : p.facing;
   p.dashDir = dir; p.dashT = DASH_TIME; p.dashCD = DASH_CD; p.vx = dir*DASH_SPEED; p.vy = 0; p.platformVX = 0;
   sfx.dash(); emit(p.x+p.w/2, p.y+p.h/2, '#4dd0e1', 12, dir);
+}
+function hazardInFront(dir){
+  let rx, ry, rw, rh;
+  if(dir === 'down'){ rx = p.x-4; ry = p.y+p.h-14; rw = p.w+8; rh = 58; }
+  else if(dir === 'left'){ rx = p.x-46; ry = p.y-2; rw = 46; rh = p.h+4; }
+  else { rx = p.x+p.w; ry = p.y-2; rw = 46; rh = p.h+4; }
+  const probe = {x:rx, y:ry, w:rw, h:rh};
+  for(const s of level.spikes){
+    if(overlaps(probe, {x:s.x+4,y:s.y+4,w:s.w-8,h:s.h-6})) return true;
+  }
+  for(const g of (level.gears||[])){
+    const nx = clamp(g.x, rx, rx+rw), ny = clamp(g.y, ry, ry+rh);
+    const dx = g.x-nx, dy = g.y-ny;
+    if(dx*dx + dy*dy <= g.r*g.r) return true;
+  }
+  return false;
+}
+function tryParry(){
+  if(state !== 'PLAYING' || !p || p.parryCD > 0 || p.dashT > 0) return;
+  const left = keys.ArrowLeft || keys.KeyA, right = keys.ArrowRight || keys.KeyD, down = keys.ArrowDown || keys.KeyS;
+  let dir = null;
+  if(down) dir = 'down';
+  else if(left && !right && p.facing < 0) dir = 'left';
+  else if(right && !left && p.facing > 0) dir = 'right';
+  if(!dir || !hazardInFront(dir)) return;
+  p.parryCD = PARRY_CD; p.parryFlash = .22;
+  p.vy = -PARRY_BOUNCE;
+  p.jumps = Math.max(p.jumps, 1);
+  p.invuln = Math.max(p.invuln, PARRY_INVULN);
+  p.jumpBuf = 0;
+  sfx.parry();
+  emit(p.x+p.w/2, p.y+p.h/2, '#ffe08a', 14, dir==='left'?-1:dir==='right'?1:0);
+  emit(p.x+p.w/2, p.y+p.h/2, '#4dd0e1', 7, 0);
 }
 function completeLevel(){
   const next = levelIndex + 2;
@@ -396,6 +453,11 @@ function step(dt){
     emit(p.x+p.w/2 + wallTouch*13, p.y+p.h*0.6, '#4dd0e1', 1, -wallTouch);
   }
 
+  // 弹反：按住方向键 + L，面朝地刺 / 齿轮时生效
+  if(p.parryCD > 0) p.parryCD = Math.max(0, p.parryCD - dt);
+  if(p.parryFlash > 0) p.parryFlash = Math.max(0, p.parryFlash - dt);
+  if(keys.KeyL && p.dashT <= 0) tryParry();
+
   // 敌人
   for(const e of enemies){
     if(e.dead) continue;
@@ -415,6 +477,13 @@ function step(dt){
   for(const s of level.spikes){
     const hit = {x:s.x+4,y:s.y+4,w:s.w-8,h:s.h-6};
     if(overlaps(p,hit)) damage();
+  }
+
+  // 齿轮伤害（圆形）
+  for(const g of (level.gears||[])){
+    const nx = clamp(g.x, p.x, p.x+p.w), ny = clamp(g.y, p.y, p.y+p.h);
+    const dx = g.x-nx, dy = g.y-ny;
+    if(dx*dx + dy*dy < g.r*g.r) damage();
   }
 
   // 金币
@@ -544,6 +613,24 @@ function drawWorld(t){
     }
     ctx.fillStyle = 'rgba(255,92,138,.25)'; ctx.fillRect(s.x,s.y+s.h-2,s.w,3);
   }
+  // 齿轮
+  for(const g of (level.gears||[])){
+    ctx.save(); ctx.translate(g.x,g.y); ctx.rotate(t*2.4);
+    ctx.shadowColor = '#ffb454'; ctx.shadowBlur = 14;
+    const teeth = 10, rOut = g.r, rIn = g.r*0.72;
+    ctx.beginPath();
+    for(let i=0;i<teeth*2;i++){
+      const a = Math.PI*i/teeth, rr = i%2===0 ? rOut : rIn;
+      const xx = Math.cos(a)*rr, yy = Math.sin(a)*rr;
+      if(i===0) ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);
+    }
+    ctx.closePath(); ctx.fillStyle = '#ffb454'; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#3a1f0a'; ctx.beginPath(); ctx.arc(0,0,g.r*0.34,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0,0,g.r*0.58,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
   // 金币（epic=极限跳金币，更大更亮并带脉冲光环）
   for(const c of coins){
     if(c.got) continue;
@@ -616,6 +703,12 @@ function drawWorld(t){
     const eyeX = p.facing>0 ? p.x+16 : p.x+6;
     ctx.fillRect(eyeX,p.y+9,5,5);
     ctx.fillStyle = 'rgba(8,18,43,.25)'; ctx.fillRect(p.x+3,p.y+23,p.w-6,4);
+    if(p.parryFlash > 0){
+      const pa = clamp(p.parryFlash/.22, 0, 1);
+      ctx.globalAlpha = pa; ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(p.x+p.w/2, p.y+p.h/2, 20 + (1-pa)*22, 0, Math.PI*2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
 }
@@ -650,6 +743,7 @@ const keysHelp = `<div class="keys">
   <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> 移动　<kbd>空格</kbd> / <kbd>W</kbd> 跳跃（空中再按一次＝二段跳）<br>
   <b style="color:#ffd166">连跳</b>：落地 / 贴墙后 0.1 秒内再次起跳（地面跳或蹬墙跳）累积层数，跳得更高更远（HUD 显示），用于够到高空<b style="color:#fff1a8">金色极限金币</b><br>
   <b style="color:#4dd0e1">蹬墙跳</b>：空中贴着墙按 <kbd>空格</kbd> / <kbd>W</kbd>，向反方向弹出——贴着两侧墙交替按，就能一路爬上去<br>
+  <b style="color:#ffb454">弹反</b>：面朝地刺 / 齿轮，按住相应方向键（<kbd>←</kbd><kbd>→</kbd><kbd>↓</kbd>）+ <kbd>L</kbd>，免疫伤害并向上弹起（类似跳劈，按住可连弹）<br>
   <kbd>Shift</kbd> / <kbd>J</kbd> 冲刺（短暂无敌，可撞碎敌人）　<kbd>R</kbd> 重开本关　<kbd>Esc</kbd> 暂停　<kbd>M</kbd> 静音<br>
   结算界面：<kbd>→</kbd> / <kbd>空格</kbd> / <kbd>F</kbd> / <kbd>Enter</kbd> 下一关　<kbd>Esc</kbd> 退出到主菜单
 </div>`;
@@ -660,13 +754,13 @@ function showMenu(){
   showOverlay(`<div class="card">
     <div class="kicker">CANVAS 2D · ARCADE</div>
     <h1>几何跃迁</h1>
-    <div class="sub">穿越 5 个几何世界 · 集齐能量块 · 打开终局之门<br>进度自动保存在本机浏览器</div>
+    <div class="sub">穿越 6 个几何世界 · 集齐能量块 · 打开终局之门<br>进度自动保存在本机浏览器</div>
     <div class="btns">
       <button class="primary" data-act="new">开始新游戏</button>
       ${canContinue ? `<button data-act="continue">继续 · 第 ${target} 关</button>` : ''}
     </div>
     ${keysHelp}
-    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳</div>
+    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳；方向键 + L = 弹反地刺 / 齿轮</div>
   </div>`);
 }
 function showDead(){
@@ -696,7 +790,7 @@ function showClear(){
 function showWin(){
   showOverlay(`<div class="card">
     <div class="kicker">ALL CLEAR</div><h2>通 关 成 功</h2>
-    <div class="sub">5 个几何世界全部征服，终局之门为你敞开。<br>进度已保存，可随时从最终关继续。</div>
+    <div class="sub">6 个几何世界全部征服，终局之门为你敞开。<br>进度已保存，可随时从最终关继续。</div>
     <div class="stats"><div class="stat">最终关能量块<b>${coinsGot}/${coins.length}</b></div><div class="stat">最终关用时<b>${Math.floor(elapsed)}s</b></div></div>
     <div class="btns"><button class="primary" data-act="new">再玩一次</button><button data-act="menu">返回主菜单</button></div>
   </div>`);
