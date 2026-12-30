@@ -291,12 +291,12 @@ const sfx = {
 };
 
 /* ---------- 游戏状态 ---------- */
-const GRAVITY=2000, MOVE=270, ACCEL=1900, FRICTION=2300, AIR_FRICTION=30, JUMP_V=650, DJUMP_V=590, MAX_FALL=900;
+const GRAVITY=2000, MOVE=216, ACCEL=1900, FRICTION=2300, AIR_FRICTION=30, JUMP_V=650, DJUMP_V=590, MAX_FALL=900;  // MOVE 270→216（-20%）
 // 连跳：落地（或贴墙）后 0.1 秒内再次起跳累积 chain，提升跳跃初速度从而增加最大跳跃距离
 const CHAIN_WINDOW=.1, CHAIN_MAX=5, CHAIN_BONUS=35;
 const DASH_SPEED=640, DASH_TIME=.16, DASH_CD=.85, COYOTE=.09, BUFFER=.12;
 const WALL_SLIDE=120, WALL_JUMP_VX=340, WALL_JUMP_VY=640, WALL_LOCK=.14;
-const PARRY_CD=.16, PARRY_INVULN=.3, PARRY_BOUNCE=470;
+const PARRY_CD=.16, PARRY_INVULN=.3, PARRY_BOUNCE=493;  // 470 × √1.1 ≈ 493 → 弹起高度 +10%
 let state = 'MENU'; // MENU | PLAYING | PAUSE | DEAD | CLEAR | WIN
 let levelIndex = 0, level = null, p = null;
 let movers = [], enemies = [], coins = [], particles = [];
