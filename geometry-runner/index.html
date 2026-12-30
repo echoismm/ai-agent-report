@@ -232,7 +232,7 @@ const LEVELS = [
   },
   {
     name:'06 · 弹反试炼', worldW:3200, spawn:{x:60,y:400},
-    hint:'弹反特训：面朝地刺 / 齿轮，按住对应方向键 + 弹反键——免疫伤害并向上弹起（按住可连续弹）。',
+    hint:'弹反特训：按住 ↓/S + 弹反键——周围有地刺 / 齿轮就弹起并短暂免疫（按住可连续弹）。',
     grounds:[{x:0,y:G,w:760,h:70},{x:920,y:G,w:760,h:70},{x:1840,y:G,w:700,h:70},{x:2700,y:G,w:500,h:70}],
     platforms:[{x:180,y:360,w:110,h:16},{x:380,y:290,w:110,h:16},{x:960,y:360,w:120,h:16},
                {x:1160,y:290,w:120,h:16},{x:1360,y:360,w:120,h:16},
@@ -267,7 +267,7 @@ const LEVELS = [
   },
   {
     name:'08 · 锯刃长廊', worldW:3300, spawn:{x:60,y:400},
-    hint:'锯刃长廊：长梁之下是一排锯刃，梁上悬着转动的齿轮——按方向 + 弹反键把它们拨开。',
+    hint:'锯刃长廊：长梁之下是一排锯刃，梁上悬着转动的齿轮——按住 ↓/S + 弹反键把它们拨开。',
     grounds:[{x:0,y:G,w:480,h:70},{x:2950,y:G,w:350,h:70}],
     platforms:[{x:250,y:360,w:110,h:16},{x:560,y:330,w:1900,h:16},
                {x:2520,y:340,w:120,h:16},{x:2700,y:330,w:120,h:16},{x:2870,y:360,w:120,h:16}],
@@ -401,6 +401,7 @@ function spikeHit(s){
 function hazardInFront(dir){
   let rx, ry, rw, rh;
   if(dir === 'down'){ rx = p.x-4; ry = p.y+p.h-14; rw = p.w+8; rh = 58; }
+  else if(dir === 'up'){ rx = p.x-2; ry = p.y-44; rw = p.w+4; rh = 44; }
   // 左右探针收窄到“上身”高度（去掉脚底）：否则站在地面刺旁边，横向探针会碰到脚下刺，
   // 出现“不按 ↓/S、只按方向键 + L 也能弹反下方地刺”的误判
   else if(dir === 'left'){ rx = p.x-46; ry = p.y+2; rw = 46; rh = p.h-12; }
@@ -416,20 +417,19 @@ function hazardInFront(dir){
   }
   return false;
 }
+function hazardAround(){
+  return hazardInFront('down') || hazardInFront('left') || hazardInFront('right') || hazardInFront('up');
+}
 function tryParry(){
   if(state !== 'PLAYING' || !p || p.parryCD > 0 || p.dashT > 0) return;
-  const left = held('left'), right = held('right'), down = held('down');
-  let dir = null;
-  if(down) dir = 'down';
-  else if(left && !right && p.facing < 0) dir = 'left';
-  else if(right && !left && p.facing > 0) dir = 'right';
-  if(!dir || !hazardInFront(dir)) return;
+  if(!held('down')) return;              // 弹反统一为 ↓/S + 弹反键：必须按住下方向
+  if(!hazardAround()) return;            // 不再判断朝向 / 方向键：四周任意一侧有地刺或齿轮即触发
   p.parryCD = PARRY_CD; p.parryFlash = .22;
   p.vy = -PARRY_BOUNCE;
   p.invuln = Math.max(p.invuln, PARRY_INVULN);
   p.jumpBuf = 0;
   sfx.parry();
-  emit(p.x+p.w/2, p.y+p.h/2, '#ffe08a', 14, dir==='left'?-1:dir==='right'?1:0);
+  emit(p.x+p.w/2, p.y+p.h/2, '#ffe08a', 14, 0);
   emit(p.x+p.w/2, p.y+p.h/2, '#4dd0e1', 7, 0);
 }
 function completeLevel(){
@@ -556,7 +556,7 @@ function step(dt){
     emit(p.x+p.w/2 + wallTouch*13, p.y+p.h*0.6, '#4dd0e1', 1, -wallTouch);
   }
 
-  // 弹反：按住方向键 + L，面朝地刺 / 齿轮时生效
+  // 弹反：统一为 ↓/S + L，不再判断方向（四周探测）
   if(p.parryCD > 0) p.parryCD = Math.max(0, p.parryCD - dt);
   if(p.parryFlash > 0) p.parryFlash = Math.max(0, p.parryFlash - dt);
   if(held('parry') && p.dashT <= 0) tryParry();
@@ -862,7 +862,7 @@ function keysHelpHTML(){
   ${K('left')} ${K('right')} 移动　${K('jump')} 跳跃（空中再按一次＝二段跳）<br>
   <b style="color:#ffd166">连跳</b>：落地 / 贴墙后 0.1 秒内再次起跳（地面跳或蹬墙跳）累积层数，跳得更高更远（HUD 显示），用于够到高空<b style="color:#fff1a8">金色极限金币</b><br>
   <b style="color:#4dd0e1">蹬墙跳</b>：空中贴着墙按 ${K('jump')}，向反方向弹出——贴着两侧墙交替按，就能一路爬上去<br>
-  <b style="color:#ffb454">弹反</b>：面朝地刺 / 齿轮，按住相应方向键（${K('left')}${K('right')}${K('down')}）＋ ${K('parry')}，免疫伤害并向上弹起（类似跳劈，按住可连弹）<br>
+  <b style="color:#ffb454">弹反</b>：按住 ${K('down')} ＋ ${K('parry')}，不用看方向——周围有地刺 / 齿轮就向上弹起并短暂免疫（类似跳劈，按住可连弹）<br>
   ${K('dash')} 冲刺（短暂无敌，可撞碎敌人）　${K('restart')} 重开本关　${K('pause')} 暂停　${K('mute')} 静音<br>
   结算界面：<kbd>→</kbd> / <kbd>空格</kbd> / <kbd>F</kbd> / <kbd>Enter</kbd> 下一关　<kbd>Esc</kbd> 退出到主菜单<br>
   关卡内按 <kbd>Tab</kbd> 查看 / 修改键位（游戏同时暂停）
@@ -883,7 +883,7 @@ function showMenu(){
       <button data-act="keys">键位设置</button>
     </div>
     ${keysHelpHTML()}
-    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳；方向键 + 弹反键 = 弹反地刺 / 齿轮；关卡内按 Tab 可改键</div>
+    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳；按住 ↓/S + 弹反键 = 弹反周围地刺 / 齿轮；关卡内按 Tab 可改键</div>
   </div>`);
 }
 function showLevelSelect(){
