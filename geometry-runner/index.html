@@ -124,6 +124,7 @@ function loadBinds(){
 }
 let binds = loadBinds();
 let rebinding = null;
+let keySettingsReturn = 'MENU';
 function saveBinds(){ try{ localStorage.setItem(BINDS_KEY, JSON.stringify(binds)); }catch(e){} }
 function held(action){ const ks = binds[action] || []; for(const c of ks){ if(keys[c]) return true; } return false; }
 function codeLabel(code){
@@ -803,7 +804,8 @@ function keysHelpHTML(){
   <b style="color:#4dd0e1">蹬墙跳</b>：空中贴着墙按 ${K('jump')}，向反方向弹出——贴着两侧墙交替按，就能一路爬上去<br>
   <b style="color:#ffb454">弹反</b>：面朝地刺 / 齿轮，按住相应方向键（${K('left')}${K('right')}${K('down')}）＋ ${K('parry')}，免疫伤害并向上弹起（类似跳劈，按住可连弹）<br>
   ${K('dash')} 冲刺（短暂无敌，可撞碎敌人）　${K('restart')} 重开本关　${K('pause')} 暂停　${K('mute')} 静音<br>
-  结算界面：<kbd>→</kbd> / <kbd>空格</kbd> / <kbd>F</kbd> / <kbd>Enter</kbd> 下一关　<kbd>Esc</kbd> 退出到主菜单
+  结算界面：<kbd>→</kbd> / <kbd>空格</kbd> / <kbd>F</kbd> / <kbd>Enter</kbd> 下一关　<kbd>Esc</kbd> 退出到主菜单<br>
+  关卡内按 <kbd>Tab</kbd> 查看 / 修改键位（游戏同时暂停）
 </div>`;
 }
 function showMenu(){
@@ -821,7 +823,7 @@ function showMenu(){
       <button data-act="keys">键位设置</button>
     </div>
     ${keysHelpHTML()}
-    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳；方向键 + 弹反键 = 弹反地刺 / 齿轮</div>
+    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳；方向键 + 弹反键 = 弹反地刺 / 齿轮；关卡内按 Tab 可改键</div>
   </div>`);
 }
 function showLevelSelect(){
@@ -835,8 +837,9 @@ function showLevelSelect(){
     <div class="btns" style="margin-top:18px"><button data-act="menu">返回主菜单</button></div>
   </div>`);
 }
-function showKeySettings(){
-  state = 'MENU';
+function showKeySettings(returnTo){
+  if(returnTo) keySettingsReturn = returnTo;
+  state = keySettingsReturn === 'PAUSE' ? 'PAUSE' : 'MENU';
   const rows = Object.keys(DEFAULT_BINDS).map(a => `<div class="key-row">
       <span class="key-name">${BIND_LABELS[a]}</span>
       <span class="key-kbd">${(binds[a]||[]).map(c => '<kbd>' + codeLabel(c) + '</kbd>').join('') || '<i>未绑定</i>'}</span>
@@ -849,8 +852,9 @@ function showKeySettings(){
     ${rebinding ? `<div class="hint" style="color:#ffd166">正在修改「${BIND_LABELS[rebinding]}」：请按下新按键（<kbd>Esc</kbd> 取消）</div>` : `<div class="hint">点击「改键」后按下新键；与其他动作冲突时会从原动作移除</div>`}
     <div class="btns" style="margin-top:16px">
       <button data-act="bindreset">恢复默认键位</button>
-      <button data-act="menu">返回主菜单</button>
+      ${keySettingsReturn === 'PAUSE' ? '<button class="primary" data-act="resume">返回游戏</button><button data-act="menu">主菜单</button>' : '<button data-act="menu">返回主菜单</button>'}
     </div>
+    ${keySettingsReturn === 'PAUSE' ? '<div class="hint">游戏已暂停 · 再按 <kbd>Tab</kbd> 或 <kbd>Esc</kbd> 直接返回游戏</div>' : ''}
   </div>`);
 }
 function showDead(){
@@ -865,7 +869,8 @@ function showPause(){
   showOverlay(`<div class="card">
     <div class="kicker">PAUSED</div><h2>已 暂 停</h2>
     <div class="sub">${level.name}</div>
-    <div class="btns"><button class="primary" data-act="resume">继续游戏</button><button data-act="retry">重开本关</button><button data-act="menu">返回主菜单</button></div>
+    <div class="btns"><button class="primary" data-act="resume">继续游戏</button><button data-act="retry">重开本关</button><button data-act="keys">键位设置</button><button data-act="menu">返回主菜单</button></div>
+    <div class="hint">按 <kbd>Tab</kbd> 可在关卡内查看 / 修改键位</div>
     ${keysHelpHTML()}
   </div>`);
 }
@@ -902,11 +907,13 @@ addEventListener('keydown', e => {
   if(held('mute')){ muted = !muted; showToast(muted?'音效已关闭':'音效已开启', 1.2); return; }
   const advanceKeys = ['Enter','ArrowRight','Space','KeyF'];
   if(state === 'PLAYING'){
+    if(e.code === 'Tab'){ e.preventDefault(); showKeySettings('PAUSE'); return; }
     if(held('jump')) p.jumpBuf = BUFFER;
     if(held('dash')) tryDash();
     if(held('restart')) startLevel(levelIndex);
     if(held('pause')){ state = 'PAUSE'; showPause(); }
   }else if(state === 'PAUSE'){
+    if(e.code === 'Tab'){ state = 'PLAYING'; hideOverlay(); return; }
     if(held('pause') || e.code === 'Enter'){ state = 'PLAYING'; hideOverlay(); }
   }else if(state === 'CLEAR' || state === 'WIN' || state === 'DEAD'){
     // 结算界面：→ / 空格 / F / Enter 触发主按钮（下一关/再玩一次/重开），Esc 退出到主菜单
@@ -928,7 +935,7 @@ overlay.addEventListener('click', e => {
   else if(act === 'continue') startRun(save.won ? LEVELS.length-1 : Math.min(save.unlocked,LEVELS.length)-1);
   else if(act === 'levels') showLevelSelect();
   else if(act === 'pick') startLevel(parseInt(btn.dataset.level, 10) || 0);
-  else if(act === 'keys') showKeySettings();
+  else if(act === 'keys') showKeySettings(state === 'PAUSE' ? 'PAUSE' : 'MENU');
   else if(act === 'rebind'){ rebinding = btn.dataset.key; showKeySettings(); }
   else if(act === 'bindreset'){ binds = freshBinds(); saveBinds(); rebinding = null; showKeySettings(); }
   else if(act === 'retry') startLevel(levelIndex);
