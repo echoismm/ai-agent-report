@@ -251,6 +251,55 @@ const LEVELS = [
            {x:2060,y:380},{x:2170,y:350},{x:2260,y:380},{x:2450,y:300},{x:2620,y:345},
            {x:2740,y:400},{x:2860,y:380},{x:2920,y:350},{x:3020,y:230}],
     goal:{x:3080,y:370,w:56,h:100}
+  },
+  {
+    name:'07 · 荆棘回廊', worldW:3200, spawn:{x:60,y:400},
+    hint:'荆棘回廊：上下都是尖刺，锯刃悬在缺口上——用弹反拨开，或者看准节奏跳过去。',
+    grounds:[{x:0,y:G,w:520,h:70},{x:640,y:G,w:480,h:70},{x:1250,y:G,w:510,h:70},{x:1890,y:G,w:530,h:70},{x:2550,y:G,w:650,h:70}],
+    platforms:[{x:120,y:360,w:110,h:16},{x:300,y:280,w:110,h:16},{x:760,y:360,w:120,h:16},
+               {x:960,y:280,w:120,h:16},{x:1400,y:360,w:120,h:16},{x:1580,y:280,w:120,h:16},
+               {x:2040,y:360,w:120,h:16},{x:2220,y:280,w:120,h:16},
+               {x:2700,y:360,w:120,h:16},{x:2900,y:290,w:120,h:16}],
+    movers:[],
+    walls:[],
+    spikes:[{x:820,y:458,w:200,h:12},{x:1450,y:458,w:200,h:12},
+            {x:2120,y:458,w:220,h:12},{x:2800,y:458,w:200,h:12},
+            {x:180,y:100,w:240,h:30,dir:'down'},{x:700,y:100,w:260,h:30,dir:'down'},
+            {x:1330,y:100,w:260,h:30,dir:'down'},{x:1960,y:100,w:260,h:30,dir:'down'},
+            {x:2640,y:100,w:300,h:30,dir:'down'}],
+    gears:[{x:580,y:400,r:24},{x:1185,y:400,r:24},{x:1825,y:400,r:24},{x:2485,y:400,r:24},
+           {x:880,y:240,r:24},{x:1520,y:240,r:24},{x:2200,y:240,r:24},{x:2880,y:240,r:24}],
+    enemies:[],
+    coins:[{x:100,y:390},{x:200,y:320},{x:350,y:240},{x:500,y:380},{x:600,y:330},
+           {x:780,y:320},{x:1000,y:240},{x:1100,y:390},{x:1200,y:330},{x:1430,y:320},
+           {x:1620,y:240},{x:1770,y:390},{x:1920,y:360},{x:2070,y:320},{x:2260,y:240},
+           {x:2400,y:390},{x:2570,y:330},{x:2730,y:320},{x:2950,y:240},{x:3080,y:390},{x:3180,y:380}],
+    goal:{x:3110,y:370,w:56,h:100}
+  },
+  {
+    name:'08 · 锯刃长廊', worldW:3300, spawn:{x:60,y:400},
+    hint:'锯刃长廊：长梁之下是一排锯刃，梁上悬着转动的齿轮——按方向 + 弹反键把它们拨开。',
+    grounds:[{x:0,y:G,w:480,h:70},{x:2950,y:G,w:350,h:70}],
+    platforms:[{x:250,y:360,w:110,h:16},{x:560,y:330,w:1900,h:16},
+               {x:2520,y:340,w:120,h:16},{x:2700,y:330,w:120,h:16},{x:2870,y:360,w:120,h:16}],
+    movers:[],
+    walls:[],
+    spikes:[{x:330,y:458,w:120,h:12},{x:2990,y:458,w:110,h:12},
+            {x:520,y:110,w:400,h:26,dir:'down'},{x:1080,y:110,w:380,h:26,dir:'down'},
+            {x:1700,y:110,w:380,h:26,dir:'down'},{x:2320,y:110,w:380,h:26,dir:'down'},
+            {x:2880,y:110,w:300,h:26,dir:'down'}],
+    gears:[{x:620,y:432,r:26},{x:800,y:432,r:26},{x:980,y:432,r:26},{x:1160,y:432,r:26},
+           {x:1340,y:432,r:26},{x:1520,y:432,r:26},{x:1700,y:432,r:26},{x:1880,y:432,r:26},
+           {x:2060,y:432,r:26},{x:2240,y:432,r:26},{x:2420,y:432,r:26},
+           {x:800,y:250,r:22},{x:1080,y:250,r:22},{x:1360,y:250,r:22},
+           {x:1640,y:250,r:22},{x:1920,y:250,r:22},{x:2200,y:250,r:22}],
+    enemies:[],
+    coins:[{x:100,y:390},{x:300,y:320},{x:470,y:400},
+           {x:610,y:290},{x:750,y:290},{x:890,y:290},{x:1030,y:290},{x:1170,y:290},
+           {x:1310,y:290},{x:1450,y:290},{x:1590,y:290},{x:1730,y:290},{x:1870,y:290},
+           {x:2010,y:290},{x:2150,y:290},{x:2290,y:290},{x:2430,y:290},
+           {x:2570,y:310},{x:2740,y:300},{x:2900,y:330},{x:3080,y:400},{x:3200,y:380}],
+    goal:{x:3160,y:370,w:56,h:100}
   }
 ];
 
@@ -353,6 +402,12 @@ function tryDash(){
   p.dashDir = dir; p.dashT = DASH_TIME; p.dashCD = DASH_CD; p.vx = dir*DASH_SPEED; p.vy = 0; p.platformVX = 0;
   sfx.dash(); emit(p.x+p.w/2, p.y+p.h/2, '#4dd0e1', 12, dir);
 }
+function spikeHit(s){
+  const d = s.dir || 'up';
+  if(d === 'down') return {x:s.x+3, y:s.y+2, w:s.w-6, h:s.h-4};
+  if(d === 'left' || d === 'right') return {x:s.x+2, y:s.y+3, w:s.w-4, h:s.h-6};
+  return {x:s.x+4, y:s.y+4, w:s.w-8, h:s.h-6};
+}
 function hazardInFront(dir){
   let rx, ry, rw, rh;
   if(dir === 'down'){ rx = p.x-4; ry = p.y+p.h-14; rw = p.w+8; rh = 58; }
@@ -360,7 +415,7 @@ function hazardInFront(dir){
   else { rx = p.x+p.w; ry = p.y-2; rw = 46; rh = p.h+4; }
   const probe = {x:rx, y:ry, w:rw, h:rh};
   for(const s of level.spikes){
-    if(overlaps(probe, {x:s.x+4,y:s.y+4,w:s.w-8,h:s.h-6})) return true;
+    if(overlaps(probe, spikeHit(s))) return true;
   }
   for(const g of (level.gears||[])){
     const nx = clamp(g.x, rx, rx+rw), ny = clamp(g.y, ry, ry+rh);
@@ -532,8 +587,7 @@ function step(dt){
 
   // 尖刺
   for(const s of level.spikes){
-    const hit = {x:s.x+4,y:s.y+4,w:s.w-8,h:s.h-6};
-    if(overlaps(p,hit)) damage();
+    if(overlaps(p, spikeHit(s))) damage();
   }
 
   // 齿轮伤害（圆形）
@@ -663,12 +717,27 @@ function drawWorld(t){
   }
   // 尖刺
   for(const s of level.spikes){
+    const dir = s.dir || 'up';
     ctx.fillStyle = '#ff5c8a';
-    for(let x=s.x;x<s.x+s.w;x+=14){
-      const w = Math.min(14, s.x+s.w-x);
-      poly([[x,s.y+s.h],[x+w/2,s.y-2],[x+w,s.y+s.h]],'#ff5c8a');
+    if(dir === 'up' || dir === 'down'){
+      const n = Math.max(1, Math.round(s.w/14)), tw = s.w/n;
+      for(let i=0;i<n;i++){
+        const x = s.x + i*tw;
+        if(dir === 'up') poly([[x,s.y+s.h],[x+tw/2,s.y-2],[x+tw,s.y+s.h]],'#ff5c8a');
+        else poly([[x,s.y],[x+tw/2,s.y+s.h+2],[x+tw,s.y]],'#ff5c8a');
+      }
+      ctx.fillStyle = 'rgba(255,92,138,.25)';
+      if(dir === 'up') ctx.fillRect(s.x,s.y+s.h-2,s.w,3); else ctx.fillRect(s.x,s.y,s.w,3);
+    }else{
+      const n = Math.max(1, Math.round(s.h/14)), th = s.h/n;
+      for(let i=0;i<n;i++){
+        const y = s.y + i*th;
+        if(dir === 'left') poly([[s.x+s.w,y],[s.x-2,y+th/2],[s.x+s.w,y+th]],'#ff5c8a');
+        else poly([[s.x,y],[s.x+s.w+2,y+th/2],[s.x,y+th]],'#ff5c8a');
+      }
+      ctx.fillStyle = 'rgba(255,92,138,.25)';
+      if(dir === 'left') ctx.fillRect(s.x+s.w-2,s.y,3,s.h); else ctx.fillRect(s.x,s.y,3,s.h);
     }
-    ctx.fillStyle = 'rgba(255,92,138,.25)'; ctx.fillRect(s.x,s.y+s.h-2,s.w,3);
   }
   // 齿轮
   for(const g of (level.gears||[])){
@@ -815,7 +884,7 @@ function showMenu(){
   showOverlay(`<div class="card">
     <div class="kicker">CANVAS 2D · ARCADE</div>
     <h1 style="letter-spacing:2px">快乐之路复健模拟器</h1>
-    <div class="sub">穿越 6 个几何世界 · 集齐能量块 · 打开终局之门<br>进度自动保存在本机浏览器</div>
+    <div class="sub">穿越 8 个几何世界 · 集齐能量块 · 打开终局之门<br>进度自动保存在本机浏览器</div>
     <div class="btns">
       <button class="primary" data-act="new">开始新游戏</button>
       ${canContinue ? `<button data-act="continue">继续 · 第 ${target} 关</button>` : ''}
@@ -885,7 +954,7 @@ function showClear(){
 function showWin(){
   showOverlay(`<div class="card">
     <div class="kicker">ALL CLEAR</div><h2>通 关 成 功</h2>
-    <div class="sub">6 个几何世界全部征服，终局之门为你敞开。<br>进度已保存，可随时从最终关继续。</div>
+    <div class="sub">8 个几何世界全部征服，终局之门为你敞开。<br>进度已保存，可随时从最终关继续。</div>
     <div class="stats"><div class="stat">最终关能量块<b>${coinsGot}/${coins.length}</b></div><div class="stat">最终关用时<b>${Math.floor(elapsed)}s</b></div></div>
     <div class="btns"><button class="primary" data-act="new">再玩一次</button><button data-act="menu">返回主菜单</button></div>
   </div>`);
