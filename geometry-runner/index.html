@@ -50,6 +50,13 @@
   .keys kbd{display:inline-block;padding:1px 7px;margin:0 2px;border:1px solid var(--line);border-radius:5px;
     background:rgba(255,255,255,.05);color:var(--txt);font-family:inherit;font-size:11px}
   .hint{font-size:12px;color:var(--dim);margin-top:12px}
+  .lvl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+  .lvl-grid button{padding:9px 10px;font-size:13px;text-align:left;letter-spacing:.5px}
+  .key-grid{margin-top:14px;display:flex;flex-direction:column;gap:2px}
+  .key-row{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:5px 0}
+  .key-name{flex:1;text-align:left;font-size:13px;color:var(--dim)}
+  .key-kbd{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:220px}
+  .key-row button{padding:4px 12px;font-size:12px;letter-spacing:0}
 </style>
 </head>
 <body>
@@ -88,6 +95,55 @@ function loadSave(){
 }
 let save = loadSave();
 function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
+
+/* ---------- 键位设置（可自定义，默认即当前键位） ---------- */
+const BINDS_KEY = 'geomrush.binds.v1';
+const DEFAULT_BINDS = {
+  left: ['ArrowLeft','KeyA'],
+  right: ['ArrowRight','KeyD'],
+  down: ['ArrowDown','KeyS'],
+  jump: ['Space','ArrowUp','KeyW'],
+  dash: ['ShiftLeft','ShiftRight','KeyJ','KeyK'],
+  parry: ['KeyL'],
+  restart: ['KeyR'],
+  pause: ['Escape'],
+  mute: ['KeyM']
+};
+const BIND_LABELS = { left:'左移', right:'右移', down:'向下', jump:'跳跃', dash:'冲刺', parry:'弹反', restart:'重开本关', pause:'暂停', mute:'静音' };
+function freshBinds(){ const o = {}; for(const k in DEFAULT_BINDS) o[k] = DEFAULT_BINDS[k].slice(); return o; }
+function loadBinds(){
+  try{
+    const s = JSON.parse(localStorage.getItem(BINDS_KEY));
+    if(s && typeof s === 'object'){
+      const out = {};
+      for(const k in DEFAULT_BINDS) out[k] = Array.isArray(s[k]) && s[k].length ? s[k].filter(c => typeof c === 'string') : DEFAULT_BINDS[k].slice();
+      return out;
+    }
+  }catch(e){}
+  return freshBinds();
+}
+let binds = loadBinds();
+let rebinding = null;
+function saveBinds(){ try{ localStorage.setItem(BINDS_KEY, JSON.stringify(binds)); }catch(e){} }
+function held(action){ const ks = binds[action] || []; for(const c of ks){ if(keys[c]) return true; } return false; }
+function codeLabel(code){
+  const m = { ArrowLeft:'←', ArrowRight:'→', ArrowUp:'↑', ArrowDown:'↓', Space:'空格', ShiftLeft:'左Shift', ShiftRight:'右Shift', Enter:'Enter', Escape:'Esc', Backspace:'退格', Tab:'Tab', ControlLeft:'左Ctrl', ControlRight:'右Ctrl', AltLeft:'左Alt', AltRight:'右Alt' };
+  if(m[code]) return m[code];
+  if(code.startsWith('Key')) return code.slice(3);
+  if(code.startsWith('Digit')) return code.slice(5);
+  if(code.startsWith('Numpad')) return '小键盘 ' + code.slice(6);
+  return code;
+}
+function boundCodes(){
+  const s = new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight']);
+  for(const k in binds) for(const c of binds[k]) s.add(c);
+  return [...s];
+}
+function applyBind(action, code){
+  for(const a in binds){ if(a !== action && binds[a].includes(code)) binds[a] = binds[a].filter(c => c !== code); }
+  binds[action] = [code];
+  saveBinds();
+}
 
 /* ---------- 关卡数据（共用背景，地形/障碍/敌人/目标变化） ---------- */
 const G = 470;
@@ -175,7 +231,7 @@ const LEVELS = [
   },
   {
     name:'06 · 弹反试炼', worldW:3200, spawn:{x:60,y:400},
-    hint:'弹反特训：面朝地刺 / 齿轮，按住对应方向键 + L 弹反——免疫伤害并向上弹起（按住可连续弹）。',
+    hint:'弹反特训：面朝地刺 / 齿轮，按住对应方向键 + 弹反键——免疫伤害并向上弹起（按住可连续弹）。',
     grounds:[{x:0,y:G,w:760,h:70},{x:920,y:G,w:760,h:70},{x:1840,y:G,w:700,h:70},{x:2700,y:G,w:500,h:70}],
     platforms:[{x:180,y:360,w:110,h:16},{x:380,y:290,w:110,h:16},{x:960,y:360,w:120,h:16},
                {x:1160,y:290,w:120,h:16},{x:1360,y:360,w:120,h:16},
@@ -292,7 +348,7 @@ function damage(){
 }
 function tryDash(){
   if(state !== 'PLAYING' || !p || p.dashCD > 0 || p.dashT > 0) return;
-  const dir = (keys.ArrowRight||keys.KeyD) ? 1 : (keys.ArrowLeft||keys.KeyA) ? -1 : p.facing;
+  const dir = held('right') ? 1 : held('left') ? -1 : p.facing;
   p.dashDir = dir; p.dashT = DASH_TIME; p.dashCD = DASH_CD; p.vx = dir*DASH_SPEED; p.vy = 0; p.platformVX = 0;
   sfx.dash(); emit(p.x+p.w/2, p.y+p.h/2, '#4dd0e1', 12, dir);
 }
@@ -314,7 +370,7 @@ function hazardInFront(dir){
 }
 function tryParry(){
   if(state !== 'PLAYING' || !p || p.parryCD > 0 || p.dashT > 0) return;
-  const left = keys.ArrowLeft || keys.KeyA, right = keys.ArrowRight || keys.KeyD, down = keys.ArrowDown || keys.KeyS;
+  const left = held('left'), right = held('right'), down = held('down');
   let dir = null;
   if(down) dir = 'down';
   else if(left && !right && p.facing < 0) dir = 'left';
@@ -357,7 +413,7 @@ function step(dt){
   }
 
   // 水平输入
-  const left = keys.ArrowLeft || keys.KeyA, right = keys.ArrowRight || keys.KeyD;
+  const left = held('left'), right = held('right');
   if(p.dashT > 0){
     p.vx = p.dashDir * DASH_SPEED; p.vy = 0; p.dashT -= dt;
   }else if(p.wallLock > 0){
@@ -456,7 +512,7 @@ function step(dt){
   // 弹反：按住方向键 + L，面朝地刺 / 齿轮时生效
   if(p.parryCD > 0) p.parryCD = Math.max(0, p.parryCD - dt);
   if(p.parryFlash > 0) p.parryFlash = Math.max(0, p.parryFlash - dt);
-  if(keys.KeyL && p.dashT <= 0) tryParry();
+  if(held('parry') && p.dashT <= 0) tryParry();
 
   // 敌人
   for(const e of enemies){
@@ -739,14 +795,17 @@ function updateHUD(){
 }
 function hideOverlay(){ overlay.classList.add('hidden'); overlay.innerHTML = ''; }
 function showOverlay(html){ overlay.innerHTML = html; overlay.classList.remove('hidden'); }
-const keysHelp = `<div class="keys">
-  <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> 移动　<kbd>空格</kbd> / <kbd>W</kbd> 跳跃（空中再按一次＝二段跳）<br>
+function keysHelpHTML(){
+  const K = a => (binds[a]||[]).map(c => '<kbd>' + codeLabel(c) + '</kbd>').join(' / ');
+  return `<div class="keys">
+  ${K('left')} ${K('right')} 移动　${K('jump')} 跳跃（空中再按一次＝二段跳）<br>
   <b style="color:#ffd166">连跳</b>：落地 / 贴墙后 0.1 秒内再次起跳（地面跳或蹬墙跳）累积层数，跳得更高更远（HUD 显示），用于够到高空<b style="color:#fff1a8">金色极限金币</b><br>
-  <b style="color:#4dd0e1">蹬墙跳</b>：空中贴着墙按 <kbd>空格</kbd> / <kbd>W</kbd>，向反方向弹出——贴着两侧墙交替按，就能一路爬上去<br>
-  <b style="color:#ffb454">弹反</b>：面朝地刺 / 齿轮，按住相应方向键（<kbd>←</kbd><kbd>→</kbd><kbd>↓</kbd>）+ <kbd>L</kbd>，免疫伤害并向上弹起（类似跳劈，按住可连弹）<br>
-  <kbd>Shift</kbd> / <kbd>J</kbd> 冲刺（短暂无敌，可撞碎敌人）　<kbd>R</kbd> 重开本关　<kbd>Esc</kbd> 暂停　<kbd>M</kbd> 静音<br>
+  <b style="color:#4dd0e1">蹬墙跳</b>：空中贴着墙按 ${K('jump')}，向反方向弹出——贴着两侧墙交替按，就能一路爬上去<br>
+  <b style="color:#ffb454">弹反</b>：面朝地刺 / 齿轮，按住相应方向键（${K('left')}${K('right')}${K('down')}）＋ ${K('parry')}，免疫伤害并向上弹起（类似跳劈，按住可连弹）<br>
+  ${K('dash')} 冲刺（短暂无敌，可撞碎敌人）　${K('restart')} 重开本关　${K('pause')} 暂停　${K('mute')} 静音<br>
   结算界面：<kbd>→</kbd> / <kbd>空格</kbd> / <kbd>F</kbd> / <kbd>Enter</kbd> 下一关　<kbd>Esc</kbd> 退出到主菜单
 </div>`;
+}
 function showMenu(){
   state = 'MENU'; level = null;
   const canContinue = save.unlocked > 1 || save.won;
@@ -758,9 +817,40 @@ function showMenu(){
     <div class="btns">
       <button class="primary" data-act="new">开始新游戏</button>
       ${canContinue ? `<button data-act="continue">继续 · 第 ${target} 关</button>` : ''}
+      <button data-act="levels">选择关卡</button>
+      <button data-act="keys">键位设置</button>
     </div>
-    ${keysHelp}
-    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳；方向键 + L = 弹反地刺 / 齿轮</div>
+    ${keysHelpHTML()}
+    <div class="hint">提示：连跳层数越高跳得越远；踩敌人头顶或冲刺撞击都能消灭巡逻者；贴墙按跳跃 = 蹬墙跳；方向键 + 弹反键 = 弹反地刺 / 齿轮</div>
+  </div>`);
+}
+function showLevelSelect(){
+  state = 'MENU';
+  const cards = LEVELS.map((L,i) => `<button data-act="pick" data-level="${i}">${L.name}</button>`).join('');
+  showOverlay(`<div class="card">
+    <div class="kicker">SELECT LEVEL</div>
+    <h2>选 择 关 卡</h2>
+    <div class="lvl-grid">${cards}</div>
+    <div class="hint">已解锁：第 ${Math.min(save.unlocked, LEVELS.length)} 关${save.won?'（已通关）':''} · 任意关卡都可直接挑战</div>
+    <div class="btns" style="margin-top:18px"><button data-act="menu">返回主菜单</button></div>
+  </div>`);
+}
+function showKeySettings(){
+  state = 'MENU';
+  const rows = Object.keys(DEFAULT_BINDS).map(a => `<div class="key-row">
+      <span class="key-name">${BIND_LABELS[a]}</span>
+      <span class="key-kbd">${(binds[a]||[]).map(c => '<kbd>' + codeLabel(c) + '</kbd>').join('') || '<i>未绑定</i>'}</span>
+      <button data-act="rebind" data-key="${a}">改键</button>
+    </div>`).join('');
+  showOverlay(`<div class="card">
+    <div class="kicker">CONTROLS</div>
+    <h2>键 位 设 置</h2>
+    <div class="key-grid">${rows}</div>
+    ${rebinding ? `<div class="hint" style="color:#ffd166">正在修改「${BIND_LABELS[rebinding]}」：请按下新按键（<kbd>Esc</kbd> 取消）</div>` : `<div class="hint">点击「改键」后按下新键；与其他动作冲突时会从原动作移除</div>`}
+    <div class="btns" style="margin-top:16px">
+      <button data-act="bindreset">恢复默认键位</button>
+      <button data-act="menu">返回主菜单</button>
+    </div>
   </div>`);
 }
 function showDead(){
@@ -776,7 +866,7 @@ function showPause(){
     <div class="kicker">PAUSED</div><h2>已 暂 停</h2>
     <div class="sub">${level.name}</div>
     <div class="btns"><button class="primary" data-act="resume">继续游戏</button><button data-act="retry">重开本关</button><button data-act="menu">返回主菜单</button></div>
-    ${keysHelp}
+    ${keysHelpHTML()}
   </div>`);
 }
 function showClear(){
@@ -797,21 +887,27 @@ function showWin(){
 }
 
 /* ---------- 输入 ---------- */
-const blockKeys = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight'];
 addEventListener('keydown', e => {
-  if(blockKeys.includes(e.code)) e.preventDefault();
+  if(rebinding){
+    e.preventDefault();
+    const act = rebinding; rebinding = null;
+    if(e.code !== 'Escape') applyBind(act, e.code);
+    showKeySettings();
+    return;
+  }
+  if(boundCodes().includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if(e.repeat) return;
   audio();
-  if(e.code === 'KeyM'){ muted = !muted; showToast(muted?'音效已关闭':'音效已开启', 1.2); return; }
+  if(held('mute')){ muted = !muted; showToast(muted?'音效已关闭':'音效已开启', 1.2); return; }
   const advanceKeys = ['Enter','ArrowRight','Space','KeyF'];
   if(state === 'PLAYING'){
-    if(e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') p.jumpBuf = BUFFER;
-    if(e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyJ' || e.code === 'KeyK') tryDash();
-    if(e.code === 'KeyR') startLevel(levelIndex);
-    if(e.code === 'Escape'){ state = 'PAUSE'; showPause(); }
+    if(held('jump')) p.jumpBuf = BUFFER;
+    if(held('dash')) tryDash();
+    if(held('restart')) startLevel(levelIndex);
+    if(held('pause')){ state = 'PAUSE'; showPause(); }
   }else if(state === 'PAUSE'){
-    if(e.code === 'Escape' || e.code === 'Enter'){ state = 'PLAYING'; hideOverlay(); }
+    if(held('pause') || e.code === 'Enter'){ state = 'PLAYING'; hideOverlay(); }
   }else if(state === 'CLEAR' || state === 'WIN' || state === 'DEAD'){
     // 结算界面：→ / 空格 / F / Enter 触发主按钮（下一关/再玩一次/重开），Esc 退出到主菜单
     if(e.code === 'Escape'){ showMenu(); }
@@ -830,6 +926,11 @@ overlay.addEventListener('click', e => {
   const act = btn.dataset.act; audio();
   if(act === 'new') startRun(0);
   else if(act === 'continue') startRun(save.won ? LEVELS.length-1 : Math.min(save.unlocked,LEVELS.length)-1);
+  else if(act === 'levels') showLevelSelect();
+  else if(act === 'pick') startLevel(parseInt(btn.dataset.level, 10) || 0);
+  else if(act === 'keys') showKeySettings();
+  else if(act === 'rebind'){ rebinding = btn.dataset.key; showKeySettings(); }
+  else if(act === 'bindreset'){ binds = freshBinds(); saveBinds(); rebinding = null; showKeySettings(); }
   else if(act === 'retry') startLevel(levelIndex);
   else if(act === 'next') startLevel(levelIndex+1);
   else if(act === 'resume'){ state = 'PLAYING'; hideOverlay(); }
