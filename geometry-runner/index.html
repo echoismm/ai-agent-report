@@ -11,10 +11,10 @@
     --gold:#ffd166; --violet:#7c6cff;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{height:100%;background:radial-gradient(circle at 50% 0%,#1a2050 0%,var(--bg) 60%);color:var(--txt);
-    font-family:"Segoe UI",system-ui,-apple-system,"Microsoft YaHei",sans-serif;overflow:hidden}
-  body{display:flex;align-items:center;justify-content:center}
-  #app{position:relative;width:min(96vw,1120px);aspect-ratio:16/9;border:1px solid var(--line);
+  html,body{min-height:100%;background:radial-gradient(circle at 50% 0%,#1a2050 0%,var(--bg) 60%);color:var(--txt);
+    font-family:"Segoe UI",system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:12px 0 0;overflow-x:hidden}
+  #app{position:relative;width:min(96vw,1120px,calc((100vh - 24px)*16/9));aspect-ratio:16/9;flex:0 0 auto;border:1px solid var(--line);
     border-radius:14px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset}
   canvas{display:block;width:100%;height:100%;image-rendering:auto}
   #hud{position:absolute;inset:0 0 auto 0;display:flex;align-items:center;gap:18px;padding:10px 16px;
@@ -57,6 +57,19 @@
   .key-name{flex:1;text-align:left;font-size:13px;color:var(--dim)}
   .key-kbd{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:220px}
   .key-row button{padding:4px 12px;font-size:12px;letter-spacing:0}
+  /* ---------- 关于此作（视频 + 介绍） ---------- */
+  #about{width:min(96vw,1120px);margin:26px auto 64px;padding:22px 26px 26px;border:1px solid var(--line);border-radius:14px;
+    background:rgba(12,16,40,.72);box-shadow:0 18px 60px rgba(0,0,0,.35)}
+  #about .kicker{margin-bottom:4px}
+  #about h3{font-size:22px;letter-spacing:2px;margin:0 0 16px}
+  .about-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+  .about-text p{font-size:14px;line-height:1.95;color:#c9d2f5;margin-bottom:10px}
+  .about-text strong{color:var(--gold)}
+  .about-text .about-note{color:var(--dim);font-size:12px;margin-top:4px}
+  .about-video iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000}
+  .video-cap{font-size:12px;color:var(--dim);margin-top:7px}
+  .video-cap a{color:var(--cyan)}
+  @media (max-width:820px){ .about-grid{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -74,6 +87,26 @@
   <div id="toast"></div>
   <div id="overlay"></div>
 </div>
+
+<section id="about" aria-label="关于快乐之路复健模拟器">
+  <div class="kicker">ABOUT · 作者的话</div>
+  <h3>关于「快乐之路复健模拟器」</h3>
+  <div class="about-grid">
+    <div class="about-text">
+      <p>以上视频为《空洞骑士》的<strong>痛苦之路</strong>，是类银河战士恶魔城（Metroidvania）游戏里高难、经久不衰的课题。但正因其难度高，练习、复健的成本也很大。</p>
+      <p>同时，我也想拉从未体验过类似玩法的朋友入坑《空洞骑士》，乃至尝试挑战痛苦之路。为此，作为手残党的我用 AI 做了一个简单的模拟器。</p>
+      <p>其中 <strong>1~6 关</strong>用作新手引入，难度低；<strong>7、8 关</strong>难度飙升，分别对应痛苦之路中的<strong>刺地形</strong>和<strong>齿轮地形</strong>进行特训。</p>
+      <p class="about-note">（时间有限）</p>
+    </div>
+    <div class="about-video">
+      <iframe src="https://player.bilibili.com/player.html?bvid=BV1Js2GzqE1F&page=1&high_quality=1&danmaku=0"
+              title="空洞骑士 · 痛苦之路（bilibili）" loading="lazy" allowfullscreen scrolling="no"
+              allow="fullscreen; picture-in-picture"></iframe>
+      <p class="video-cap">视频来源：<a href="https://www.bilibili.com/video/BV1Js2GzqE1F/" target="_blank" rel="noopener noreferrer">bilibili · BV1Js2GzqE1F</a></p>
+    </div>
+  </div>
+</section>
+
 <script>
 (() => {
 'use strict';
