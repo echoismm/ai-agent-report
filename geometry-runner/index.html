@@ -423,6 +423,8 @@ function tryParry(){
   p.vy = -PARRY_BOUNCE;
   p.invuln = Math.max(p.invuln, PARRY_INVULN);
   p.jumpBuf = 0;
+  p.jumps = 0;   // 弹反后刷新跳跃 + 二段跳（jumps=0：再按跳是先单跳力度 650，再按才是二段跳 590）
+                // 只改计数，不动 jumpBuf —— 按 S 本身不会触发跳跃，必须按跳跃键
   sfx.parry();
   emit(p.x+p.w/2, p.y+p.h/2, '#ffe08a', 14, 0);
   emit(p.x+p.w/2, p.y+p.h/2, '#4dd0e1', 7, 0);
