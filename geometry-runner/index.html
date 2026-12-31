@@ -277,11 +277,8 @@ const LEVELS = [
             {x:520,y:110,w:400,h:26,dir:'down'},{x:1080,y:110,w:380,h:26,dir:'down'},
             {x:1700,y:110,w:380,h:26,dir:'down'},{x:2320,y:110,w:380,h:26,dir:'down'},
             {x:2880,y:110,w:300,h:26,dir:'down'}],
-    gears:[{x:620,y:432,r:36},{x:800,y:432,r:42},{x:980,y:432,r:47},{x:1160,y:432,r:39},
-           {x:1340,y:432,r:44},{x:1520,y:432,r:49},{x:1700,y:432,r:34},{x:1880,y:432,r:52},
-           {x:2060,y:432,r:39},{x:2240,y:432,r:47},{x:2420,y:432,r:52},
-           {x:800,y:250,r:29},{x:1080,y:250,r:33},{x:1360,y:250,r:37},
-           {x:1640,y:250,r:42},{x:1920,y:250,r:44},{x:2200,y:250,r:33}],
+    gears:[{x:620,y:432,r:36,range:40,speed:1.2,phase:0},{x:800,y:432,r:42,range:36,speed:1.5,phase:1},{x:980,y:432,r:47,range:34,speed:1.1,phase:2},{x:1160,y:432,r:39,range:40,speed:1.6,phase:0.5},{x:1340,y:432,r:44,range:34,speed:1.3,phase:1.7},{x:1520,y:432,r:49,range:32,speed:1,phase:0.8},{x:1700,y:432,r:34,range:42,speed:1.4,phase:2.4},{x:1880,y:432,r:52,range:30,speed:1.2,phase:1.2},{x:2060,y:432,r:39,range:40,speed:1.5,phase:0.3},{x:2240,y:432,r:47,range:34,speed:1.1,phase:2.1},{x:2420,y:432,r:52,range:30,speed:1.3,phase:0.7},
+           {x:800,y:250,r:29,range:60,speed:1,phase:0},{x:1080,y:250,r:33,range:70,speed:1.2,phase:1.3},{x:1360,y:250,r:37,range:60,speed:1.1,phase:2.2},{x:1640,y:250,r:42,range:55,speed:1.3,phase:0.4},{x:1920,y:250,r:44,range:50,speed:1.15,phase:1.1},{x:2200,y:250,r:33,range:70,speed:1,phase:2.6}],
     enemies:[],
     coins:[{x:100,y:390},{x:300,y:320},{x:470,y:400},
            {x:610,y:290},{x:750,y:290},{x:890,y:290},{x:1030,y:290},{x:1170,y:290},
@@ -337,7 +334,7 @@ const WALL_SLIDE=120, WALL_JUMP_VX=340, WALL_JUMP_VY=640, WALL_LOCK=.14;
 const PARRY_CD=.16, PARRY_INVULN=.3, PARRY_BOUNCE=493;  // 470 × √1.1 ≈ 493 → 弹起高度 +10%
 let state = 'MENU'; // MENU | PLAYING | PAUSE | DEAD | CLEAR | WIN
 let levelIndex = 0, level = null, p = null;
-let movers = [], enemies = [], coins = [], particles = [];
+let movers = [], enemies = [], coins = [], particles = [], gears = [];
 let lives = 3, cam = 0, shake = 0, elapsed = 0, coinsGot = 0;
 let toastTimer = 0, lastGoalToast = -10;
 const keys = {};
@@ -371,6 +368,7 @@ function startLevel(i){
        coyote:0,jumpBuf:0,jumps:0,dashT:0,dashCD:0,dashDir:1,invuln:0,chain:0,chainTimer:0,wallDir:0,wallLock:0,parryCD:0,parryFlash:0};
   movers = level.movers.map(m => ({...m, baseX:m.x, baseY:m.y, dx:0, dy:0}));
   enemies = level.enemies.map(e => ({...e, baseX:e.x, dir:e.dir||1, dead:false}));
+  gears = (level.gears||[]).map(g => ({...g, baseX:g.x}));
   coins = level.coins.map(c => ({x:c.x,y:c.y,epic:!!c.epic,got:false,spin:Math.random()*6}));
   particles = []; lives = 3; cam = 0; shake = 0; elapsed = 0; coinsGot = 0; lastGoalToast = -10;
   state = 'PLAYING'; hideOverlay();
@@ -410,7 +408,7 @@ function hazardInFront(dir){
   for(const s of level.spikes){
     if(overlaps(probe, spikeHit(s))) return true;
   }
-  for(const g of (level.gears||[])){
+  for(const g of gears){
     const nx = clamp(g.x, rx, rx+rw), ny = clamp(g.y, ry, ry+rh);
     const dx = g.x-nx, dy = g.y-ny;
     if(dx*dx + dy*dy <= g.r*g.r) return true;
@@ -457,6 +455,11 @@ function step(dt){
       p.x += m.dx; p.y += m.dy;                     // 承载：随平台位移
       p.platformVX = p.dashT > 0 ? 0 : m.dx/dt;     // 记录平台水平速度供起跳继承
     }
+  }
+
+  // 齿轮沿固定水平轨道来回跑（有 range 的才动）
+  for(const g of gears){
+    if(g.range) g.x = g.baseX + Math.sin(elapsed*(g.speed||1) + (g.phase||0)) * g.range;
   }
 
   // 水平输入
@@ -582,7 +585,7 @@ function step(dt){
   }
 
   // 齿轮伤害（圆形）
-  for(const g of (level.gears||[])){
+  for(const g of gears){
     const nx = clamp(g.x, p.x, p.x+p.w), ny = clamp(g.y, p.y, p.y+p.h);
     const dx = g.x-nx, dy = g.y-ny;
     if(dx*dx + dy*dy < g.r*g.r) damage();
@@ -730,8 +733,17 @@ function drawWorld(t){
       if(dir === 'left') ctx.fillRect(s.x+s.w-2,s.y,3,s.h); else ctx.fillRect(s.x,s.y,3,s.h);
     }
   }
+  // 齿轮轨道（固定水平线 + 两端刻度）
+  for(const g of gears){
+    if(!g.range) continue;
+    const lx = g.baseX - g.range, rx2 = g.baseX + g.range;
+    ctx.strokeStyle = 'rgba(255,180,84,.28)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(lx, g.y); ctx.lineTo(rx2, g.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,180,84,.55)';
+    ctx.fillRect(lx-2, g.y-5, 4, 10); ctx.fillRect(rx2-2, g.y-5, 4, 10);
+  }
   // 齿轮
-  for(const g of (level.gears||[])){
+  for(const g of gears){
     ctx.save(); ctx.translate(g.x,g.y); ctx.rotate(t*2.4);
     ctx.shadowColor = '#ffb454'; ctx.shadowBlur = 14;
     const teeth = 10, rOut = g.r, rIn = g.r*0.72;
@@ -1022,7 +1034,7 @@ function frame(now){
 window.__GR = {
   get p(){ return p; }, get level(){ return level; }, get state(){ return state; },
   get levelIndex(){ return levelIndex; }, get coins(){ return coins; }, get coinsGot(){ return coinsGot; },
-  get lives(){ return lives; }, get binds(){ return binds; },
+  get lives(){ return lives; }, get binds(){ return binds; }, get gears(){ return gears; },
   startLevel, showMenu, completeLevel,
   teleport(x, y){ p.x = x; p.y = y; p.vx = 0; p.vy = 0; },
   clearLevel(i){
